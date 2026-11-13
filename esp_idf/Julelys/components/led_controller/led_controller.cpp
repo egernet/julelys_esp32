@@ -134,7 +134,11 @@ void LedController::refresh() {
     xSemaphoreGive(bufferMutex);
 }
 
+static_assert(CONFIG_JULELYS_FIRST_CHANNEL + CONFIG_JULELYS_NUMBER_OF_STRINGS <= 8,
+              "JULELYS_FIRST_CHANNEL + JULELYS_NUMBER_OF_STRINGS must not exceed 8");
+
 void LedController::changeChannel(int toChannel) {
+    toChannel += CONFIG_JULELYS_FIRST_CHANNEL;
     gpio_set_level(GPIO_NUM_4, (toChannel >> 0) & 1);
     gpio_set_level(GPIO_NUM_5, (toChannel >> 1) & 1);
     gpio_set_level(GPIO_NUM_8, (toChannel >> 2) & 1);

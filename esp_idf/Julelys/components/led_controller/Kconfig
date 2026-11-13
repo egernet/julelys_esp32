@@ -9,6 +9,16 @@ menu "Julelys LED"
             JST outputs). Fewer strings means a shorter refresh per frame.
             The manager must be started with the same --matrix-width.
 
+    config JULELYS_FIRST_CHANNEL
+        int "First mux channel"
+        range 0 7
+        default 0
+        help
+            Mux channel of the first string (0 = CH1/J4). Strings use this and
+            the following channels, so 1 with 4 strings drives CH2-CH5 (J5-J8).
+            Use it to skip a broken output. FIRST_CHANNEL + NUMBER_OF_STRINGS
+            must not exceed 8.
+
     config JULELYS_LEDS_PER_STRING
         int "LEDs per string"
         range 1 360

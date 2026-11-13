@@ -1,7 +1,7 @@
 # Julelys ESP32
 
 Smart Christmas light system with addressable LED strings in a matrix: 8x55 SK6812 RGBW
-by default, 4x100 WS2812B RGB for the 2026 season. See "LED configuration" below.
+by default, 4x125 WS2812B RGB for the 2026 season. See "LED configuration" below.
 
 ## Related Repositories
 
@@ -11,7 +11,7 @@ by default, 4x100 WS2812B RGB for the 2026 season. See "LED configuration" below
 ## Hardware
 
 - **MCU:** ESP32-C3 with custom HAT PCB v2
-- **LEDs:** SK6812 RGBW strips (8 rows x 55 LEDs), or WS2812B RGB fairy strings (4 x 100)
+- **LEDs:** SK6812 RGBW strips (8 rows x 55 LEDs), or WS2812B RGB fairy strings (4 x 125)
 
 ### GPIO Pinout
 
@@ -33,16 +33,18 @@ so set them again on every new checkout.
 | Option | Default | 2026 season |
 |------|------|------|
 | `CONFIG_JULELYS_LED_TYPE_*` | `SK6812` | `WS2812B` |
-| `CONFIG_JULELYS_LED_COLOR_ORDER_*` (WS2812B only) | `GRB` | `GRB` (not yet checked with `Test Color`) |
+| `CONFIG_JULELYS_LED_COLOR_ORDER_*` (WS2812B only) | `GRB` | `RGB` |
 | `CONFIG_JULELYS_NUMBER_OF_STRINGS` | 8 | 4 |
-| `CONFIG_JULELYS_LEDS_PER_STRING` | 55 | 100 |
+| `CONFIG_JULELYS_FIRST_CHANNEL` | 0 | 1 |
+| `CONFIG_JULELYS_LEDS_PER_STRING` | 55 | 125 |
 
 - Frames always arrive as RGBW. On WS2812B the white channel is added to R, G
   and B (clamped at 255), so the manager and the sequences are unchanged.
-- The manager must use the same size: `--matrix-width 4 --matrix-height 100`.
+- The manager must use the same size: `--matrix-width 4 --matrix-height 125`.
   A mismatch shows as `Ignoring N byte packet, expected M` in the log.
-- With fewer than 8 strings, only mux channels 0 and up are refreshed, so the
-  strings go in the first JST outputs (J4 = CH1, J5, J6, J7).
+- Strings are refreshed on mux channels `FIRST_CHANNEL` and up (0 = CH1/J4).
+  CH1 does not work on the board in use, so 2026 uses `FIRST_CHANNEL=1` and the
+  strings go in J5-J8. `FIRST_CHANNEL + NUMBER_OF_STRINGS` must not exceed 8.
 - If red and green are swapped on a WS2812B string, switch the color order to RGB.
 
 ## Build & Flash
