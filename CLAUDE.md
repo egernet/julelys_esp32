@@ -57,6 +57,30 @@ idf.py flash monitor
 
 Requires ESP-IDF v5.4.1+
 
+### Over WiFi (OTA)
+
+Firmware with the `ota_update` component runs an HTTP server on port 80:
+
+```bash
+./ota.sh <board-ip> [build-dir]          # uploads <build-dir>/julelys.bin (default build), waits for it
+curl http://<board-ip>/info              # version, build time, running slot, pendingVerify
+```
+
+The partition table has two app slots (`ota_0`, `ota_1`) and rollback is on
+(`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`): a new image that has no IP address
+within 120 s of booting is marked invalid and the board boots the old one.
+Moving from the old factory-only table needs one USB flash (`idf.py flash`
+writes the bootloader, table and otadata). `nvs` keeps its offset and size so
+the WiFi credentials survive that; don't move it. No authentication: anyone on
+the home network can update the board.
+
+### Status
+
+A 4 byte UDP packet `JLST` to port 2412 is answered with one line of JSON:
+`version`, `rssi` (dBm, 0 when not connected), `channel`, `fps`, `stale`,
+`partial` (last 5 s report window), `heap`, `uptime` (s). The web page shows it
+as signal bars.
+
 ## Project Structure
 
 ```
@@ -67,6 +91,7 @@ esp_idf/Julelys/
 ├── components/
 │   ├── led_controller/    # LED matrix control (double buffering)
 │   ├── settings_controller/ # NVS persistence (WiFi creds)
+│   ├── ota_update/        # HTTP update server, rollback check
 │   ├── cmd_system/        # CLI commands
 │   └── foundation/        # String helpers
 └── managed_components/    # led_strip (espressif)

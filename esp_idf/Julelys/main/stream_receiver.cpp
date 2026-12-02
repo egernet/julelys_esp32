@@ -5,6 +5,8 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_heap_caps.h"
+#include "esp_wifi.h"
+#include "esp_app_desc.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -22,6 +24,24 @@ extern LedController *ledController;
 
 /* Defined in main.cpp - restarts the 5 second idle animation timer. */
 extern void reset_inactivity_timer();
+
+/* Answers a status request with RSSI and the last report window's counters. */
+static void send_status(int sock, const struct sockaddr_storage *to, socklen_t tolen,
+                        uint32_t fps, uint32_t stale, uint32_t partial) {
+    wifi_ap_record_t ap = {};
+    int rssi = 0, channel = 0;
+    if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
+        rssi = ap.rssi;
+        channel = ap.primary;
+    }
+    char reply[224];
+    int n = snprintf(reply, sizeof(reply),
+                     "{\"version\":\"%s\",\"rssi\":%d,\"channel\":%d,\"fps\":%lu,\"stale\":%lu,\"partial\":%lu,\"heap\":%u,\"uptime\":%lu}\n",
+                     esp_app_get_description()->version, rssi, channel, (unsigned long)fps, (unsigned long)stale, (unsigned long)partial,
+                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
+                     (unsigned long)(esp_timer_get_time() / 1000000));
+    sendto(sock, reply, n, 0, (const struct sockaddr *)to, tolen);
+}
 
 static void stream_task(void *pvParameters) {
     const int width = ledController->matrixWidth;    // rows / LED strings
@@ -69,6 +89,8 @@ static void stream_task(void *pvParameters) {
         const uint8_t fullMask = (width >= 8) ? 0xFF : (uint8_t)((1u << width) - 1);
 
         uint32_t shown = 0, stale = 0, partial = 0;
+        /* The last completed report window, for status requests. */
+        uint32_t lastFps = 0, lastStale = 0, lastPartial = 0;
         int64_t lastReport = esp_timer_get_time();
 
         while (true) {
@@ -80,6 +102,12 @@ static void stream_task(void *pvParameters) {
             if (len < 0) {
                 ESP_LOGE(TAG, "recvfrom failed: errno %d", errno);
                 break;
+            }
+
+            if (len == STREAM_STATUS_REQUEST_LEN &&
+                memcmp(rx_buffer, STREAM_STATUS_REQUEST, STREAM_STATUS_REQUEST_LEN) == 0) {
+                send_status(sock, &source_addr, socklen, lastFps, lastStale, lastPartial);
+                continue;
             }
 
             if ((size_t)len != packetLen) {
@@ -153,6 +181,9 @@ static void stream_task(void *pvParameters) {
                          (unsigned long)(shown / 5), (unsigned long)stale,
                          (unsigned long)partial,
                          (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT));
+                lastFps = shown / 5;
+                lastStale = stale;
+                lastPartial = partial;
                 shown = stale = partial = 0;
                 lastReport = now;
             }

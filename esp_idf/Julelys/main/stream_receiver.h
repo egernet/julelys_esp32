@@ -25,6 +25,14 @@
  * late, it is from a restarted sender. About 2 seconds at 30 FPS. */
 #define STREAM_RESYNC_FRAMES 64
 
+/* A 4 byte packet "JLST" on STREAM_PORT asks for the board's status. The
+ * reply goes back to the sender as one line of JSON:
+ *   {"version":"v1.2-3-gabc","rssi":-61,"channel":6,"fps":30,"stale":0,"partial":0,"heap":130184,"uptime":3600}
+ * rssi is in dBm (0 when not connected); fps, stale and partial cover the last
+ * 5 second report window, uptime is in seconds. */
+#define STREAM_STATUS_REQUEST "JLST"
+#define STREAM_STATUS_REQUEST_LEN 4
+
 void startupStreamTask();
 
 #endif /* STREAM_RECEIVER_H */

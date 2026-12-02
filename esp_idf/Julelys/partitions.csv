@@ -1,6 +1,9 @@
-# Name,   Type, SubType, Offset,  Size, Flags
-# Note: if you have increased the bootloader size, make sure to update the offsets to avoid overlap
-nvs,      data, nvs,     0x9000,  0x6000,
-phy_init, data, phy,     0xf000,  0x1000,
-factory,  app,  factory, 0x10000, 2M,
-storage,  data, fat,     ,        1500K,
+# Name,   Type, SubType, Offset,   Size,     Flags
+# nvs holds the WiFi credentials: keep its offset and size, or boards lose them on reflash.
+# Two app slots for OTA (POST /update, see components/ota_update). An app is about 1 MB.
+nvs,      data, nvs,     0x9000,   0x6000,
+phy_init, data, phy,     0xf000,   0x1000,
+ota_0,    app,  ota_0,   0x10000,  0x180000,
+ota_1,    app,  ota_1,   0x190000, 0x180000,
+otadata,  data, ota,     0x310000, 0x2000,
+storage,  data, fat,     0x312000, 0xEE000,

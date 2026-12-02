@@ -39,6 +39,7 @@
 #include "rain_sequence.h"
 
 #include "cmd_wifi.h"
+#include "ota_update.h"
 #include "stream_receiver.h"
 
 #include <vector>
@@ -269,6 +270,7 @@ void startupNetworkStream() {
 
     xTaskCreate(wifi_startup_task, "wifi_startup_task", 4096, NULL, 5, NULL);
     startupStreamTask();
+    startupOtaUpdate();
 }
 
 void startupTasks() {
