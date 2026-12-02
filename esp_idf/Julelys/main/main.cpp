@@ -21,6 +21,10 @@
 
 #include "driver/uart_vfs.h"
 #include <driver/uart.h>
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+#include "driver/usb_serial_jtag.h"
+#include "driver/usb_serial_jtag_vfs.h"
+#endif
 
 #include "driver/spi_slave.h"
 #include "driver/gpio.h"
@@ -193,6 +197,14 @@ static void initialize_console(void) {
     fsync(fileno(stdout));
     setvbuf(stdin, NULL, _IONBF, 0);
 
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+    /* v4: the console is on the chip's own USB (no USB-UART bridge). */
+    usb_serial_jtag_vfs_set_rx_line_endings(ESP_LINE_ENDINGS_CR);
+    usb_serial_jtag_vfs_set_tx_line_endings(ESP_LINE_ENDINGS_CRLF);
+    usb_serial_jtag_driver_config_t usb_config = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
+    ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&usb_config));
+    usb_serial_jtag_vfs_use_driver();
+#else
     uart_vfs_dev_port_set_rx_line_endings((uart_port_t)CONFIG_ESP_CONSOLE_UART_NUM, ESP_LINE_ENDINGS_CR);
     uart_vfs_dev_port_set_tx_line_endings((uart_port_t)CONFIG_ESP_CONSOLE_UART_NUM, ESP_LINE_ENDINGS_CRLF);
 
@@ -210,6 +222,7 @@ static void initialize_console(void) {
     ESP_ERROR_CHECK(uart_driver_install((uart_port_t)CONFIG_ESP_CONSOLE_UART_NUM, 256, 0, 0, NULL, 0));
     ESP_ERROR_CHECK(uart_param_config((uart_port_t)CONFIG_ESP_CONSOLE_UART_NUM, &uart_config));
     uart_vfs_dev_use_driver(CONFIG_ESP_CONSOLE_UART_NUM);
+#endif
 
     esp_console_config_t console_config = {
         .max_cmdline_length = 256,
