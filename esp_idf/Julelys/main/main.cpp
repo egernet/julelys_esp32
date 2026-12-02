@@ -314,7 +314,13 @@ extern "C" void app_main(void) {
 
     while (true) {
         char* line = linenoise(prompt);
-        if (line == NULL) break;
+        if (line == NULL) {
+            /* No terminal attached (USB not open, or nothing on the UART).
+             * Keep waiting, so a terminal opened later still gets a prompt -
+             * otherwise 'join' needs a terminal open across the boot. */
+            vTaskDelay(pdMS_TO_TICKS(500));
+            continue;
+        }
 
         if (strlen(line) > 0) {
             linenoiseHistoryAdd(line);
