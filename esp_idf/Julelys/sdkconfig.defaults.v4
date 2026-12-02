@@ -1,0 +1,13 @@
+# Julelys v4 board (bare ESP32-C3FH4 on native USB, no USB-UART bridge).
+# Layered on sdkconfig.defaults:
+#   idf.py -B build_v4 -D SDKCONFIG=sdkconfig.v4 \
+#          -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.v4" build
+CONFIG_IDF_TARGET="esp32c3"
+
+# The console is on the chip's own USB
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+# All eight outputs J4-J11 (mux channels 0-7). The LED type and string
+# length keep the Kconfig defaults: SK6812 RGBW, 55 LEDs per string.
+CONFIG_JULELYS_NUMBER_OF_STRINGS=8
+CONFIG_JULELYS_FIRST_CHANNEL=0

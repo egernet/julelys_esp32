@@ -57,6 +57,20 @@ idf.py flash monitor
 
 Requires ESP-IDF v5.4.1+
 
+### v4 board
+
+v4 has a bare ESP32-C3 on native USB (no CP2102N), so the console must be
+USB-Serial/JTAG. `sdkconfig.defaults.v4` sets that plus all eight outputs;
+build it in its own directory so the v3.1 `sdkconfig` is left alone:
+
+```bash
+idf.py -B build_v4 -D SDKCONFIG=sdkconfig.v4 \
+       -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.v4" build
+idf.py -B build_v4 -D SDKCONFIG=sdkconfig.v4 -p /dev/cu.usbmodem101 flash
+```
+
+Auto-reset works on v4: no buttons needed to flash.
+
 ### Over WiFi (OTA)
 
 Firmware with the `ota_update` component runs an HTTP server on port 80:
