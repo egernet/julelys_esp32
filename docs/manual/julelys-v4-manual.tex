@@ -1,0 +1,437 @@
+% Julelys v4 - brugermanual
+% Build: tectonic julelys-v4-manual.tex
+\documentclass[a4paper,11pt]{article}
+
+\usepackage{fontspec}
+\usepackage[danish]{babel}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{fancyvrb}
+\usepackage{titlesec}
+\usepackage[most]{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{julerod}{HTML}{B3262E}
+\definecolor{grangron}{HTML}{1F5E3B}
+\definecolor{kodebg}{HTML}{F3EFE8}
+
+\hypersetup{colorlinks=true,linkcolor=grangron,urlcolor=julerod}
+\titleformat{\section}{\Large\bfseries\color{grangron}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.6em}{}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\setlist{itemsep=0.2em,topsep=0.3em}
+
+\newtcolorbox{advarsel}{colback=julerod!6,colframe=julerod,boxrule=0.6pt,arc=2pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=Advarsel}
+\newtcolorbox{tip}{colback=grangron!6,colframe=grangron,boxrule=0.6pt,arc=2pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=Tip}
+
+\DefineVerbatimEnvironment{kode}{Verbatim}{fontsize=\small,frame=single,
+  framesep=6pt,rulecolor=\color{black!15}}
+\newcommand{\cmd}[1]{\texttt{#1}}
+
+\newcommand{\flasherurl}{https://egernet.github.io/julelys_esp32/}
+\newcommand{\repourl}{https://github.com/egernet/julelys_esp32}
+
+\begin{document}
+
+\begin{titlepage}
+  \vspace*{4cm}
+  {\Huge\bfseries\color{grangron} Julelys v4\par}
+  \vspace{0.4cm}
+  {\Large Styring af adresserbare LED-kæder over WiFi\par}
+  \vspace{1.5cm}
+  {\large Brugermanual og hardwarebeskrivelse\par}
+  \vfill
+  Firmware 1.0.0 \hfill December 2026\par
+  \vspace{0.2cm}
+  {\small\url{\repourl}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+%--------------------------------------------------------------------
+\section{Om Julelys v4}
+
+Julelys v4 er et lille styreboard til julebelysning med adresserbare LED-kæder
+(SK6812 eller WS2812B). Boardet har en ESP32-C3 med WiFi og kan styre op til
+\textbf{otte kæder} gennem én datalinje og en analog multiplexer.
+
+Uden forbindelse viser boardet en regnbue på kæderne. Over WiFi kan et program
+på en computer sende billeder til lysene, typisk 25--30 billeder i sekundet.
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Processor & ESP32-C3FH4 (RISC-V, 160 MHz, 4 MB flash) \\
+Trådløst & WiFi 2,4 GHz, chipantenne \\
+LED-udgange & 8 stk.\ JST XH, J4--J11 \\
+Forsyning & 5 V via USB-C eller skrueterminal \\
+Programmering & USB-C (indbygget USB, ingen knapper) \\
+Mål & 65 × 56 mm \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Den færdige firmware (version 1.0.0) er bygget til \textbf{SK6812 RGBW-kæder,
+8 kæder × 55 LED'er}. Andre kæder kræver, at firmwaren bygges med andre
+indstillinger (afsnit~\ref{sec:egen}).
+
+%--------------------------------------------------------------------
+\section{Boardet}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Mærke & Funktion \\
+\midrule
+P1 & USB-C: strøm, programmering og konsol \\
+V\_IN1, V\_IN2 & Skrueterminaler til ekstern 5 V (forbundet parallelt) \\
+J4--J11 & LED-udgange, kanal 1--8 (JST XH, 3 ben) \\
+J1 & 40-benet Raspberry Pi-header (valgfri, kan undlades) \\
+J12 & Stiftliste: GND, 5 V, 3,3 V \\
+SW1 & BOOT-knap (GPIO9) \\
+SW2 & RESET-knap (EN) \\
+D5 / D9 & Grønne lysdioder: 5 V og 3,3 V er til stede \\
+D1--D3 & Røde lysdioder: multiplexerens adresse (se afsnit~\ref{sec:mux}) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{De røde lysdioder}
+
+D1, D2 og D3 viser den kanal, multiplexeren står på, som et binært tal
+(D1 er mindst betydende). Under drift skifter kanalen flere hundrede gange i
+sekundet, så lysdioderne ser ud til at lyse konstant. Med fire kæder bruges kun
+kanal 0--3, og D3 lyser aldrig. Det er normalt.
+
+\subsection{Antennen}
+
+Chipantennen sidder i den ene ende af boardet. Signalet afhænger meget af
+placeringen: i test gav tre placeringer i samme hus $-60$, $-69$ og $-74$\,dBm.
+
+\begin{tip}
+Placér boardet med antenne-enden fri, væk fra metal, ledninger og jord, og
+gerne vendt mod routeren. Mål signalet bagefter (afsnit~\ref{sec:status}).
+Bedre end $-70$\,dBm er godt.
+\end{tip}
+
+%--------------------------------------------------------------------
+\section{Strøm og tilslutning}
+
+\subsection{LED-udgangene}
+
+Udgangene J4--J11 er JST XH med tre ben:
+
+\begin{center}
+\begin{tabular}{@{}cll@{}}
+\toprule
+Ben & Signal & Bemærkning \\
+\midrule
+1 & GND & Skal altid forbindes \\
+2 & Data & 5 V-niveau, 330 $\Omega$ i serie, ESD-beskyttet \\
+3 & +5 V & Kun til små kæder, højst ca.\ 3 A pr.\ ben \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Hvor meget strøm?}
+
+En SK6812 RGBW-LED kan trække op til ca.\ 80 mA ved fuld hvid, en WS2812B ca.\ 60 mA.
+
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Kæde & Maks.\ pr.\ kæde & 8 kæder \\
+\midrule
+SK6812 RGBW, 55 LED & ca.\ 4,4 A & ca.\ 35 A \\
+WS2812B, 125 LED & ca.\ 7,5 A & ca.\ 60 A \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+De fleste mønstre bruger langt mindre, men dimensionér forsyning og ledninger
+efter det værste tilfælde.
+
+\begin{advarsel}
+\begin{itemize}[leftmargin=1.2em]
+  \item Lad ikke LED-strømmen gå gennem boardet. XH-benene tåler ca.\ 3 A, og
+        USB-indgangen kun ca.\ 1 A.
+  \item V\_IN har \textbf{ingen beskyttelse mod forkert polaritet}. Byttes plus og
+        minus, kortslutter beskyttelsesdioden D10 forsyningen og kan brænde af.
+        Mål efter, før du tænder.
+  \item Brug en sikring pr.\ kæde, når forsyningen kan levere mange ampere.
+\end{itemize}
+\end{advarsel}
+
+\subsection{Anbefalet ledningsføring}
+
+\begin{kode}
+forsyning 5V/GND --tyk ledning-----> V_IN1          (kun boardet, < 0,5 A)
+forsyning 5V/GND --sikring---------> hver kæde 5V/GND, gerne i begge ender
+board XH ben 1 + 2 ---------------> kædens GND + data  (ben 3 ikke forbundet)
+\end{kode}
+
+Ben 3 lades være, fordi den tykke ledning og XH-benet ellers deler strømmen,
+og en del af LED-strømmen så løber gennem printet. USB og V\_IN må gerne
+sidde i samtidig; diode D4 forhindrer strøm tilbage i USB-porten.
+
+Til test med få LED'er og lav lysstyrke kan en kæde godt få strøm fra USB eller
+XH-ben 3.
+
+%--------------------------------------------------------------------
+\section{Installér firmwaren}
+
+\subsection{Fra browseren (anbefalet)}
+
+\begin{enumerate}
+  \item Forbind boardet med et USB-C-kabel, der kan overføre data.
+  \item Åbn \url{\flasherurl} i Chrome eller Edge på en computer.
+  \item Tryk \textbf{Installér} og vælg porten \cmd{USB JTAG/serial debug unit}.
+  \item Vent til den er færdig (ca.\ et minut). Efter 5 sekunder viser kæderne en regnbue.
+\end{enumerate}
+
+Første installation sletter hele flashen, også gemte WiFi-koder.
+
+\subsection{Med esptool}
+
+Hent \cmd{julelys-v4-sk6812-8x55-v1.0.0.bin} fra
+\href{\repourl/releases}{Releases} og skriv den på adresse 0:
+
+\begin{kode}
+pip install esptool
+esptool.py --chip esp32c3 write_flash 0x0 julelys-v4-sk6812-8x55-v1.0.0.bin
+\end{kode}
+
+Boardet går selv i programmeringstilstand via USB. Hvis det mod forventning ikke
+svarer: hold BOOT (SW1) nede, tryk RESET (SW2), og slip BOOT.
+
+%--------------------------------------------------------------------
+\section{WiFi}
+
+Boardet har ingen WiFi-koder fra starten. De gives én gang via konsollen og
+gemmes, så de overlever genstart og opdateringer.
+
+\begin{enumerate}
+  \item Åbn en konsol til boardet over USB: \textbf{Logs \& Console} i
+        web-flasheren, \href{https://googlechromelabs.github.io/serial-terminal/}{Serial Terminal}
+        i Chrome, eller \cmd{python -m serial.tools.miniterm <port> 115200}.
+  \item Tryk Enter, så prompten \cmd{julelys>} kommer frem.
+  \item Skriv:
+\begin{kode}
+join <netværksnavn> <kode>
+\end{kode}
+  \item Boardet skriver \cmd{WiFi connected, IP 192.168.x.y}. Notér adressen.
+\end{enumerate}
+
+\begin{tip}
+Giv boardet en fast adresse (DHCP-reservation) i routeren. Programmer, der
+sender til lysene, skal kende adressen.
+\end{tip}
+
+\subsection{Konsolkommandoer}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Kommando & Funktion \\
+\midrule
+\cmd{join <ssid> <kode>} & Forbind til WiFi og gem koderne \\
+\cmd{version} & Chip- og firmwareversion \\
+\cmd{free}, \cmd{heap} & Fri hukommelse nu og laveste siden opstart \\
+\cmd{tasks} & Kørende opgaver \\
+\cmd{restart} & Genstart boardet \\
+\cmd{help} & Alle kommandoer \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+%--------------------------------------------------------------------
+\section{Brug}
+
+\subsection{Regnbue}
+
+Når der ikke er kommet billeder i 5 sekunder, viser boardet en regnbue. Ser du
+regnbuen, betyder det altså, at intet sender til lysene.
+
+\subsection{Send billeder over netværket}
+
+Boardet lytter på \textbf{UDP-port 2412}. Ét billede sendes som én pakke pr.\
+kæde, hver på $4 + 4N$ byte, hvor $N$ er antal LED'er pr.\ kæde (224 byte for 55):
+
+\begin{kode}
+offset  bytes  felt
+0       2      billednummer (big endian, starter forfra efter 65535)
+2       1      kæde (0 .. antal kæder - 1)
+3       1      flag (bit 0 = sidste kæde)
+4       N*4    R, G, B, W for hver LED, fra bunden af kæden
+\end{kode}
+
+Billedet vises, når alle kæder er modtaget. Pakker fra et ældre billede
+smides væk. Farver sendes altid som RGBW; på WS2812B lægges W oven i R, G og B.
+
+En færdig afsender med mønstre skrevet i JavaScript og en webside findes i
+\href{https://github.com/egernet/julelys_manager}{julelys\_manager}:
+
+\begin{kode}
+JulelysManager --mode stream --host <boardets-ip> \
+               --matrix-width 8 --matrix-height 55
+\end{kode}
+
+\cmd{--matrix-width} er antallet af kæder og \cmd{--matrix-height} antal LED'er pr.\ kæde.
+
+\subsection{Status og signalstyrke}\label{sec:status}
+
+Send de fire byte \cmd{JLST} til UDP-port 2412, så svarer boardet med en linje JSON:
+
+\begin{kode}
+{"version":"v1.0.0","rssi":-60,"channel":1,"fps":29,"stale":0,
+ "partial":0,"heap":104880,"uptime":3600}
+\end{kode}
+
+\cmd{rssi} er signalstyrken i dBm. \cmd{fps}, \cmd{stale} (for sene pakker) og
+\cmd{partial} (ufuldstændige billeder) gælder de seneste 5 sekunder. Fra en Mac
+eller Linux-maskine:
+
+\begin{kode}
+printf JLST | nc -u -w1 <boardets-ip> 2412
+\end{kode}
+
+\subsection{Opdatering over WiFi}
+
+Boardet har en opdateringsserver på port 80:
+
+\begin{kode}
+curl http://<boardets-ip>/info
+curl --data-binary @julelys.bin -H "Content-Type: application/octet-stream" \
+     http://<boardets-ip>/update
+\end{kode}
+
+Brug \cmd{julelys.bin} (kun programmet), ikke den samlede fil til første
+installation. Kommer den nye firmware ikke på WiFi inden for 120 sekunder,
+starter boardet automatisk den gamle igen.
+
+\begin{advarsel}
+Opdateringsserveren har ingen adgangskode. Alle på det lokale netværk kan
+opdatere boardet. Lad det ikke være tilgængeligt fra internettet.
+\end{advarsel}
+
+%--------------------------------------------------------------------
+\section{Hardware til egen firmware}\label{sec:egen}
+
+\subsection{Ben på ESP32-C3}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+GPIO & Signal & Bemærkning \\
+\midrule
+7 & LED-data & Til RMT. Buffer U6 (74AHCT1G125) løfter til 5 V \\
+1 & Data enable & U6's $\overline{\mathrm{OE}}$, aktiv lav, 10 k$\Omega$ pulldown: aktiv uden opsætning \\
+4 & Adresse S0 & Via buffer U7, lysdiode D1 \\
+5 & Adresse S1 & Via buffer U8, lysdiode D2 \\
+8 & Adresse S2 & Via buffer U9, lysdiode D3. Strapping-ben \\
+9 & BOOT & SW1. Strapping-ben \\
+2, 3, 6, 10 & SPI & Til Pi-headeren (MISO, CLK, MOSI, CS). Ledige uden Pi. GPIO2 er strapping-ben med 10 k$\Omega$ pullup \\
+0 & Data-måling & Datasignalet på 5 V-siden via spændingsdeler 15 k/10 k$\Omega$ og 10 nF; også Pi GPIO26 via 1 k$\Omega$ \\
+18, 19 & USB D$-$/D$+$ & Indbygget USB (konsol og programmering) \\
+20, 21 & UART0 & RX/TX til Pi-headeren \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Multiplexeren}\label{sec:mux}
+
+Alle otte udgange deles om én datalinje. Datasignalet går gennem en
+74HC4051, og adressen S2\,S1\,S0 vælger, hvilken udgang det kommer ud på:
+
+\begin{center}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Kanal & S2 (GPIO8) & S1 (GPIO5) & S0 (GPIO4) & Stik \\
+\midrule
+0 & 0 & 0 & 0 & J4 \\
+1 & 0 & 0 & 1 & J5 \\
+2 & 0 & 1 & 0 & J6 \\
+3 & 0 & 1 & 1 & J7 \\
+4 & 1 & 0 & 0 & J8 \\
+5 & 1 & 0 & 1 & J9 \\
+6 & 1 & 1 & 0 & J10 \\
+7 & 1 & 1 & 1 & J11 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Et billede skrives én kæde ad gangen:
+
+\begin{enumerate}
+  \item Sæt adressen på GPIO4/5/8.
+  \item Send hele kædens data på GPIO7 og vent, til RMT er færdig.
+  \item Hold linjen lav i reset-tiden, så kæden viser farverne (mindst 300\,µs
+        er sikkert for både SK6812 og nyere WS2812B).
+  \item Gå videre til næste kanal.
+\end{enumerate}
+
+Kæder, der ikke er valgt, beholder deres farver. Skift aldrig adresse, mens der
+sendes data, ellers får to kæder hver sin halvdel. Hver udgang har en
+10 k$\Omega$ pulldown, så en udgang, der ikke er valgt, ligger lav.
+
+Standardbiblioteker som FastLED eller WLED kender ikke multiplexeren. De virker
+uden ændringer kun på den kanal, adressebenene står på.
+
+\subsection{Byg Julelys-firmwaren selv}
+
+Kræver ESP-IDF 5.5. Kildekoden ligger på \url{\repourl}:
+
+\begin{kode}
+git clone https://github.com/egernet/julelys_esp32
+cd julelys_esp32/esp_idf/Julelys
+idf.py -B build_v4 -D SDKCONFIG=sdkconfig.v4 \
+       -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.v4" menuconfig
+idf.py -B build_v4 -D SDKCONFIG=sdkconfig.v4 flash monitor
+\end{kode}
+
+Under \textbf{Julelys LED} i menuconfig:
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Indstilling & Betydning \\
+\midrule
+LED chip type & SK6812 (RGBW) eller WS2812B (RGB) \\
+WS2812B color order & GRB eller RGB. Bliver rød vist som grøn, så byt \\
+Number of strings & Antal kæder, 1--8 \\
+First channel & Første udgang, 0 = J4 \\
+LEDs per string & LED'er pr.\ kæde, op til 360 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Flere og længere kæder giver færre billeder i sekundet: at skrive én LED tager
+30\,µs (WS2812B) eller 40\,µs (SK6812), så 8 × 125 WS2812B tager ca.\ 30\,ms pr.\ billede.
+
+%--------------------------------------------------------------------
+\section{Fejlfinding}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.6cm}X@{}}
+\toprule
+Symptom & Prøv \\
+\midrule
+Computeren ser ikke boardet & Et andet USB-kabel; mange kabler kan kun lade. Tjek at den grønne D9 lyser. \\
+Ingen regnbue & Er kæden i en udgang, firmwaren bruger? Er GND forbundet? Passer LED-typen? \\
+Forkerte farver & Forkert LED-type eller farverækkefølge i firmwaren. \\
+Kun de første LED'er lyser & Antal LED'er pr.\ kæde er sat for lavt. \\
+Regnbue selvom der sendes & Forkert IP, eller boardet er ikke på WiFi. Se loggen. \\
+Log: \cmd{Ignoring N byte packet} & Afsenderen bruger et andet antal kæder eller LED'er end firmwaren. \\
+Hakkende billede & Svagt signal. Mål \cmd{rssi} og flyt boardet. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\end{document}

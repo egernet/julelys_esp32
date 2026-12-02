@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Julelys firmware</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+<style>
+  :root {
+    --bg: #faf7f2; --fg: #1d2420; --muted: #5b655f; --card: #ffffff;
+    --line: #e3ddd3; --accent: #b3262e; --accent-fg: #ffffff; --code: #f1ece4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121614; --fg: #e9ece9; --muted: #9aa59f; --card: #1a201d;
+      --line: #2b332f; --accent: #e0545b; --accent-fg: #121614; --code: #232a26;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121614; --fg: #e9ece9; --muted: #9aa59f; --card: #1a201d;
+    --line: #2b332f; --accent: #e0545b; --accent-fg: #121614; --code: #232a26;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 680px; margin: 0 auto; padding: 48px 16px 64px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .lead { color: var(--muted); margin: 0 0 32px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 24px; margin-bottom: 24px;
+  }
+  h2 { font-size: 1.1rem; margin: 0 0 12px; }
+  ol { padding-left: 1.3em; margin: 0; }
+  li { margin-bottom: 8px; }
+  code {
+    background: var(--code); border-radius: 4px; padding: 1px 5px;
+    font: 0.9em ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  pre {
+    background: var(--code); border-radius: 8px; padding: 12px 14px; overflow-x: auto;
+    font: 0.85em/1.5 ui-monospace, "SF Mono", Menlo, monospace; margin: 8px 0 0;
+  }
+  .variant { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .variant small { color: var(--muted); display: block; }
+  esp-web-install-button button[slot="activate"] {
+    background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 8px;
+    padding: 10px 18px; font: 600 1rem system-ui, sans-serif; cursor: pointer;
+  }
+  .note { color: var(--muted); font-size: 0.9rem; margin: 12px 0 0; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Julelys firmware</h1>
+  <p class="lead">Installér firmwaren på et Julelys v4-board direkte fra browseren.</p>
+
+  <section class="card">
+    <h2>Installér</h2>
+    <div class="variant">
+      <div>
+        <strong>v4 · SK6812 RGBW · 8 kæder × 55 LED</strong>
+        <small>Version 1.0.0 · udgange J4–J11</small>
+      </div>
+      <esp-web-install-button manifest="manifest.json">
+        <button slot="activate">Installér</button>
+        <span slot="unsupported">Din browser kan ikke flashe. Brug Chrome eller Edge på en computer.</span>
+        <span slot="not-allowed">Siden skal åbnes over https.</span>
+      </esp-web-install-button>
+    </div>
+    <p class="note">Kræver Chrome eller Edge på en computer. Første installation sletter boardets flash, også gemte WiFi-koder.</p>
+  </section>
+
+  <section class="card">
+    <h2>Sådan gør du</h2>
+    <ol>
+      <li>Forbind boardet til computeren med et USB-C-kabel (et kabel med data, ikke kun opladning).</li>
+      <li>Tryk <strong>Installér</strong>, vælg porten <code>USB JTAG/serial debug unit</code>, og bekræft.</li>
+      <li>Når den er færdig, viser boardet en regnbue på kæderne efter 5 sekunder.</li>
+      <li>Åbn konsollen (<strong>Logs &amp; Console</strong> i dialogen, eller
+        <a href="https://googlechromelabs.github.io/serial-terminal/">Serial Terminal</a>) og forbind boardet til WiFi:
+        <pre>join &lt;netværksnavn&gt; &lt;kode&gt;</pre>
+      </li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>Uden browser</h2>
+    <p style="margin:0">Hent <code>.bin</code>-filen fra <a href="https://github.com/egernet/julelys_esp32/releases">Releases</a> og flash med esptool:</p>
+    <pre>esptool.py --chip esp32c3 write_flash 0x0 julelys-v4-sk6812-8x55-v1.0.0.bin</pre>
+  </section>
+
+  <p class="note"><a href="manual/julelys-v4-manual.pdf">Manual (PDF)</a> · Kildekode og andre konfigurationer:
+    <a href="https://github.com/egernet/julelys_esp32">github.com/egernet/julelys_esp32</a></p>
+</main>
+</body>
+</html>

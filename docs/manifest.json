@@ -1,0 +1,15 @@
+{
+  "name": "Julelys v4 (SK6812 RGBW, 8 x 55)",
+  "version": "1.0.0",
+  "new_install_prompt_erase": true,
+  "new_install_improv_wait_time": 0,
+  "builds": [
+    {
+      "chipFamily": "ESP32-C3",
+      "improv": false,
+      "parts": [
+        { "path": "firmware/julelys-v4-sk6812-8x55-v1.0.0.bin", "offset": 0 }
+      ]
+    }
+  ]
+}
