@@ -116,7 +116,24 @@ void spi_slave_task(void* arg) {
         trans.rx_buffer = recv_buf;
 
         // Blokerer indtil master sender
-        ESP_ERROR_CHECK(spi_slave_transmit(RCV_HOST, &trans, portMAX_DELAY));
+        esp_err_t err = spi_slave_transmit(RCV_HOST, &trans, portMAX_DELAY);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "SPI receive failed: %s", esp_err_to_name(err));
+            continue;
+        }
+
+        /* Without a Pi on J1, CS and CLK are open pins: touching them makes
+         * short "transactions" out of noise. Only a complete frame counts. */
+        if (trans.trans_len != SPI_BUFFER_LEN * 8) {
+            static int64_t last_warning = 0;
+            int64_t now = esp_timer_get_time();
+            if (now - last_warning > 5000000) {
+                ESP_LOGW(TAG, "Ignoring %u bit SPI transfer, expected %u (noise on J1?)",
+                         (unsigned)trans.trans_len, (unsigned)(SPI_BUFFER_LEN * 8));
+                last_warning = now;
+            }
+            continue;
+        }
 
         // Der kom trafik – nulstil 5-sekunders timer
         reset_inactivity_timer();
@@ -164,6 +181,13 @@ static esp_err_t init_spi_slave_async() {
     };
 
     ESP_ERROR_CHECK(spi_slave_initialize(RCV_HOST, &buscfg, &slvcfg, SPI_DMA_CH_AUTO));
+
+    /* The Pi header is often left empty, and then these are open pins. Keep CS
+     * inactive (high) and the clock and data in their mode 0 idle level (low),
+     * so noise does not start transfers. */
+    gpio_set_pull_mode((gpio_num_t)SPI_CS_PIN, GPIO_PULLUP_ONLY);
+    gpio_set_pull_mode((gpio_num_t)SPI_CLK_PIN, GPIO_PULLDOWN_ONLY);
+    gpio_set_pull_mode((gpio_num_t)SPI_MOSI_PIN, GPIO_PULLDOWN_ONLY);
     ESP_LOGI(TAG, "SPI-slave initialiseret");
 
     xTaskCreate(spi_slave_task, "spi_slave_task", 8192, NULL, 5, NULL);
