@@ -51,7 +51,7 @@ def spi_test(args):
                (64, 64, 0, 0), (0, 64, 64, 0), (64, 0, 64, 0), (32, 32, 32, 32)]
     print(f"{args.strings} x {args.leds}, {size} bytes per frame, {args.hz} Hz")
     print("String colours (J4 first): red, green, blue, white, yellow, cyan, magenta, grey")
-    end = time.time() + 5
+    end = time.time() + args.seconds
     while time.time() < end:
         send(frame(args.strings, args.leds, lambda s, i: colours[s % 8]))
 
@@ -94,6 +94,7 @@ def main():
     p.add_argument("--strings", type=int, default=8)
     p.add_argument("--leds", type=int, default=55)
     p.add_argument("--hz", type=int, default=2_500_000)
+    p.add_argument("--seconds", type=float, default=5, help="how long the colours show")
     p.add_argument("--bus", type=int, default=0)
     p.add_argument("--device", type=int, default=0, help="0 = CE0 (J1 pin 24)")
     args = p.parse_args()
