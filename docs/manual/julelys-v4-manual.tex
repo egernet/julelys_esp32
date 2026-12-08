@@ -47,7 +47,7 @@
   \vspace{1.5cm}
   {\large Brugermanual og hardwarebeskrivelse\par}
   \vfill
-  Firmware 1.0.0 \hfill December 2026\par
+  Firmware 1.0.1 \hfill December 2026\par
   \vspace{0.2cm}
   {\small\url{\repourl}}
 \end{titlepage}
@@ -78,7 +78,7 @@ Mål & 65 × 56 mm \\
 \end{tabular}
 \end{center}
 
-Den færdige firmware (version 1.0.0) er bygget til \textbf{SK6812 RGBW-kæder,
+Den færdige firmware (version 1.0.1) er bygget til \textbf{SK6812 RGBW-kæder,
 8 kæder × 55 LED'er}. Andre kæder kræver, at firmwaren bygges med andre
 indstillinger (afsnit~\ref{sec:egen}).
 
@@ -200,12 +200,12 @@ Første installation sletter hele flashen, også gemte WiFi-koder.
 
 \subsection{Med esptool}
 
-Hent \cmd{julelys-v4-sk6812-8x55-v1.0.0.bin} fra
+Hent \cmd{julelys-v4-sk6812-8x55-v1.0.1.bin} fra
 \href{\repourl/releases}{Releases} og skriv den på adresse 0:
 
 \begin{kode}
 pip install esptool
-esptool.py --chip esp32c3 write_flash 0x0 julelys-v4-sk6812-8x55-v1.0.0.bin
+esptool.py --chip esp32c3 write_flash 0x0 julelys-v4-sk6812-8x55-v1.0.1.bin
 \end{kode}
 
 Boardet går selv i programmeringstilstand via USB. Hvis det mod forventning ikke
@@ -290,7 +290,7 @@ JulelysManager --mode stream --host <boardets-ip> \
 Send de fire byte \cmd{JLST} til UDP-port 2412, så svarer boardet med en linje JSON:
 
 \begin{kode}
-{"version":"v1.0.0","rssi":-60,"channel":1,"fps":29,"stale":0,
+{"version":"v1.0.1","rssi":-60,"channel":1,"fps":29,"stale":0,
  "partial":0,"heap":104880,"uptime":3600}
 \end{kode}
 
