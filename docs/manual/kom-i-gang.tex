@@ -1,0 +1,103 @@
+% Julelys v4 - kom i gang (one printed page for the box)
+% Build: tectonic kom-i-gang.tex
+\documentclass[a4paper,11pt]{article}
+
+\usepackage{fontspec}
+\usepackage[danish]{babel}
+\usepackage[margin=1.8cm,top=1.5cm,bottom=1.5cm]{geometry}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyvrb}
+\usepackage{qrcode}
+\usepackage[most]{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{julerod}{HTML}{B3262E}
+\definecolor{grangron}{HTML}{1F5E3B}
+\hypersetup{colorlinks=true,urlcolor=julerod}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45em}
+\setlist{itemsep=0.15em,topsep=0.2em}
+
+\newcommand{\cmd}[1]{\texttt{#1}}
+\newcommand{\trin}[1]{\par\vspace{0.5em}{\large\bfseries\color{grangron}#1}\par\vspace{0.15em}}
+\newcommand{\flasherurl}{https://egernet.github.io/julelys_esp32/}
+
+\newtcolorbox{advarsel}{colback=julerod!6,colframe=julerod,boxrule=0.6pt,arc=2pt,
+  left=6pt,right=6pt,top=3pt,bottom=3pt,fonttitle=\bfseries,title=Pas på}
+
+\begin{document}
+
+\begin{minipage}[t]{0.74\linewidth}
+  {\Huge\bfseries\color{grangron} Julelys v4}\par
+  \vspace{0.2em}
+  {\Large Kom i gang}\par
+  \vspace{0.6em}
+  Et lille styreboard til adresserbare LED'er med WiFi. Det kan styre op til otte
+  kæder, og det sidder klar med firmware 1.0.1 til SK6812 RGBW.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.22\linewidth}
+  \raggedleft
+  \qrcode[height=2.6cm]{\flasherurl}\par
+  {\scriptsize Firmware og manual}
+\end{minipage}
+
+\vspace{0.6em}
+\textbf{I æsken:} Julelys v4-boardet og 3 SK6812-strips med 5 LED'er hver.
+
+\trin{1. Sæt strips i}
+Sæt de tre strips i \textbf{J4, J5 og J6}. Stikket kan kun vende én vej. De
+otte udgange J4--J11 er kanal 1--8, så flere strips kan komme i J7 og frem.
+
+\trin{2. Giv strøm}
+Sæt et USB-C-kabel i boardet. De grønne lysdioder tænder, og efter 5 sekunder
+viser strips'ene en \textbf{regnbue}. Regnbuen betyder: boardet kører, men intet
+sender billeder til det endnu.
+
+\trin{3. Forbind til WiFi (én gang)}
+\begin{enumerate}[leftmargin=1.3em]
+  \item Sæt boardet i computeren med USB-C, og åbn \url{\flasherurl}
+        i Chrome eller Edge (eller scan QR-koden).
+  \item Tryk \textbf{Installér}, vælg \cmd{USB JTAG/serial debug unit}, og vælg
+        \textbf{Logs \& Console}. Firmwaren er allerede på, så du skal ikke installere igen.
+  \item Skriv i konsollen, og tryk Enter:
+\begin{Verbatim}[fontsize=\small,frame=single,framesep=5pt,rulecolor=\color{black!15}]
+join <netværksnavn> <kode>
+\end{Verbatim}
+  \item Boardet svarer med \cmd{WiFi connected, IP 192.168.x.y}. Skriv adressen ned,
+        og giv det gerne en fast adresse i routeren. Koden huskes, også efter
+        opdateringer.
+\end{enumerate}
+
+\trin{4. Styr lysene}
+\begin{itemize}[leftmargin=1.3em]
+  \item \textbf{Over WiFi:} send billeder til UDP-port 2412, eller brug
+        \href{https://github.com/egernet/julelys_manager}{julelys\_manager}, der
+        kører mønstre skrevet i JavaScript
+        (\cmd{--mode stream --host <ip> --matrix-width 8 --matrix-height 55}).
+  \item \textbf{Fra en Raspberry Pi:} sæt boardet på Pi'ens 40-benede stik. Så kan
+        Pi'en sende billeder over SPI og selv opdatere boardet.
+  \item \textbf{Din egen firmware:} ben, multiplexer og byggevejledning står i manualen.
+\end{itemize}
+Firmwaren er bygget til kæder på 55 LED'er. På 5 LED'er ser du den nederste bid
+af hvert mønster.
+
+\vspace{0.4em}
+\begin{advarsel}
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{V\_IN-skrueterminalen har ingen beskyttelse mod forkert polaritet.}
+        Byttes plus og minus, brænder boardet af. Mål efter, før du tænder.
+  \item USB-C klarer ca.\ 1 A. De tre strips kan trække lidt mere ved fuld hvid,
+        så undgå lange perioder med fuld hvid på USB. Med en 5 V-forsyning på V\_IN
+        er det ikke et problem.
+  \item Lange kæder skal have strøm direkte fra forsyningen. Fra boardet bruges så
+        kun GND og data (ben 1 og 2).
+\end{itemize}
+\end{advarsel}
+
+\vfill
+{\small Manual, firmware og opdateringer: \url{\flasherurl}\\
+Kildekode: \url{https://github.com/egernet/julelys_esp32}}
+
+\end{document}
