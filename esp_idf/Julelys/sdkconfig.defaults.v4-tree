@@ -1,0 +1,10 @@
+# Julelys v4 board on the 2026 tree: 4 WS2812B RGB fairy strings x 125 LEDs.
+# Layered on sdkconfig.defaults and sdkconfig.defaults.v4:
+#   idf.py -B build_v4_tree -D SDKCONFIG=sdkconfig.v4-tree \
+#          -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.v4;sdkconfig.defaults.v4-tree" build
+# The strings go in J5-J8 (mux channels 1-4), the same outputs as on v3.1.
+CONFIG_JULELYS_LED_TYPE_WS2812B=y
+CONFIG_JULELYS_LED_COLOR_ORDER_RGB=y
+CONFIG_JULELYS_NUMBER_OF_STRINGS=4
+CONFIG_JULELYS_FIRST_CHANNEL=1
+CONFIG_JULELYS_LEDS_PER_STRING=125

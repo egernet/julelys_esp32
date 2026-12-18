@@ -3,4 +3,5 @@ sdkconfig
 sdkconfig.old
 build_*/
 sdkconfig.v4
+sdkconfig.v4-tree
 .cache/
