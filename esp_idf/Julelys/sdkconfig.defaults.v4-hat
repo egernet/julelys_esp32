@@ -1,0 +1,7 @@
+# Julelys v4 board as a HAT on a Pi on the 2026 tree, without WiFi.
+# Layered on the v4 tree build:
+#   idf.py -B build_v4_hat -D SDKCONFIG=sdkconfig.v4-hat \
+#          -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.v4;sdkconfig.defaults.v4-tree;sdkconfig.defaults.v4-hat" build
+# The Pi sends frames over SPI and flashes the board over UART, so nothing
+# on the network can reach it.
+CONFIG_JULELYS_WIFI=n

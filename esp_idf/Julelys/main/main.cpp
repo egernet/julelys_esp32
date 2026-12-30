@@ -41,6 +41,7 @@
 #include "cmd_wifi.h"
 #include "ota_update.h"
 #include "stream_receiver.h"
+#include "esp_ota_ops.h"
 
 #include <vector>
 
@@ -272,6 +273,7 @@ void setup() {
 }
 
 
+#if CONFIG_JULELYS_WIFI
 /* Joining the AP blocks for up to 10 seconds, so do it off the main task and
  * let the console come up meanwhile. The stream task is started regardless -
  * it binds INADDR_ANY and simply sits idle until the link is up, so a later
@@ -296,6 +298,7 @@ void startupNetworkStream() {
     startupStreamTask();
     startupOtaUpdate();
 }
+#endif
 
 void startupTasks() {
     ledController->startupLoopTask();
@@ -311,11 +314,21 @@ extern "C" void app_main(void) {
 
     esp_console_register_help_command();
     register_system();
+#if CONFIG_JULELYS_WIFI
     register_wifi();
+#endif
 
     startupTasks();
     init_spi_slave_async();
+#if CONFIG_JULELYS_WIFI
     startupNetworkStream();
+#else
+    /* A HAT build without WiFi: frames come over SPI and the Pi flashes the
+     * board over UART. Nothing here can confirm an OTA image, so accept the
+     * running one rather than leave it pending. */
+    esp_ota_mark_app_valid_cancel_rollback();
+    ESP_LOGI(TAG, "WiFi disabled: frames over SPI, updates over the Pi's UART");
+#endif
 
 #if CONFIG_LOG_COLORS
     const char* prompt = LOG_COLOR_I PROMPT_STR "> " LOG_RESET_COLOR;

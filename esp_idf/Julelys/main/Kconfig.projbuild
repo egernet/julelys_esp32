@@ -1,0 +1,15 @@
+menu "Julelys network"
+
+    config JULELYS_WIFI
+        bool "WiFi: network stream and OTA update"
+        default y
+        help
+            Join WiFi, receive frames over UDP (port 2412) and accept firmware
+            over HTTP (POST /update, GET /info).
+
+            Turn it off when the board sits as a HAT on a Pi that drives it
+            over SPI. The board is then not on the network at all: frames
+            come over SPI only, and updates are flashed by the Pi over UART
+            (reset on header pin 29, boot on pin 31). The 'join' console
+            command is left out too.
+endmenu
