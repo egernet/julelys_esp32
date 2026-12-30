@@ -42,6 +42,7 @@
 #include "ota_update.h"
 #include "stream_receiver.h"
 #include "esp_ota_ops.h"
+#include "esp_app_desc.h"
 
 #include <vector>
 
@@ -100,6 +101,11 @@ void reset_inactivity_timer() {
     }
 }
 
+/* SPI counters, read by the UART status report. */
+static volatile uint32_t spi_frames = 0;
+static volatile uint32_t spi_ignored = 0;
+static volatile uint32_t spi_errors = 0;
+
 void spi_slave_task(void* arg) {
     uint8_t recv_buf[SPI_BUFFER_LEN];
 
@@ -120,12 +126,14 @@ void spi_slave_task(void* arg) {
         esp_err_t err = spi_slave_transmit(RCV_HOST, &trans, portMAX_DELAY);
         if (err != ESP_OK) {
             ESP_LOGW(TAG, "SPI receive failed: %s", esp_err_to_name(err));
+            spi_errors = spi_errors + 1;
             continue;
         }
 
         /* Without a Pi on J1, CS and CLK are open pins: touching them makes
          * short "transactions" out of noise. Only a complete frame counts. */
         if (trans.trans_len != SPI_BUFFER_LEN * 8) {
+            spi_ignored = spi_ignored + 1;
             static int64_t last_warning = 0;
             int64_t now = esp_timer_get_time();
             if (now - last_warning > 5000000) {
@@ -159,8 +167,68 @@ void spi_slave_task(void* arg) {
 
         // Swap buffers atomically after complete frame is received
         ledController->swapBuffers();
+        spi_frames = spi_frames + 1;
     }
 }
+
+#if !CONFIG_JULELYS_WIFI
+/* Without WiFi the board has no network status. On v4 the console is on the
+ * chip's USB, so UART0 (header pins 8/10) is free: report one line every
+ * 5 seconds there for the Pi to read. The "JLST " prefix tells it apart from
+ * the ROM's boot messages on the same pins. */
+static const char *reset_reason_name(esp_reset_reason_t r) {
+    switch (r) {
+        case ESP_RST_POWERON:  return "poweron";
+        case ESP_RST_EXT:      return "external";
+        case ESP_RST_SW:       return "software";
+        case ESP_RST_PANIC:    return "panic";
+        case ESP_RST_INT_WDT:  return "int_wdt";
+        case ESP_RST_TASK_WDT: return "task_wdt";
+        case ESP_RST_WDT:      return "wdt";
+        case ESP_RST_BROWNOUT: return "brownout";
+        case ESP_RST_DEEPSLEEP: return "deepsleep";
+        default:               return "other";
+    }
+}
+
+static void uart_status_task(void *arg) {
+    const uart_port_t port = UART_NUM_0;
+    uart_config_t cfg = {};
+    cfg.baud_rate = 115200;
+    cfg.data_bits = UART_DATA_8_BITS;
+    cfg.parity = UART_PARITY_DISABLE;
+    cfg.stop_bits = UART_STOP_BITS_1;
+    cfg.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
+    cfg.source_clk = UART_SCLK_DEFAULT;
+    if (uart_driver_install(port, 256, 512, 0, NULL, 0) != ESP_OK ||
+        uart_param_config(port, &cfg) != ESP_OK) {
+        ESP_LOGE(TAG, "UART0 status report unavailable");
+        vTaskDelete(NULL);
+    }
+
+    const char *reset = reset_reason_name(esp_reset_reason());
+    uint32_t last_frames = spi_frames;
+    int64_t last_time = esp_timer_get_time();
+    char line[320];
+    while (true) {
+        vTaskDelay(5000 / portTICK_PERIOD_MS);
+        int64_t now = esp_timer_get_time();
+        uint32_t frames = spi_frames;
+        uint32_t fps = (uint32_t)((uint64_t)(frames - last_frames) * 1000000 / (uint64_t)(now - last_time));
+        last_frames = frames;
+        last_time = now;
+        int n = snprintf(line, sizeof line,
+            "JLST {\"version\":\"%s\",\"fps\":%lu,\"frames\":%lu,\"ignored\":%lu,\"errors\":%lu,"
+            "\"idle\":%s,\"heap\":%u,\"minHeap\":%u,\"uptime\":%lu,\"reset\":\"%s\"}\n",
+            esp_app_get_description()->version, (unsigned long)fps, (unsigned long)frames,
+            (unsigned long)spi_ignored, (unsigned long)spi_errors, rain_stop ? "false" : "true",
+            (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
+            (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_DEFAULT),
+            (unsigned long)(now / 1000000), reset);
+        if (n > 0) uart_write_bytes(port, line, n < (int)sizeof line ? n : (int)sizeof line - 1);
+    }
+}
+#endif
 
 static esp_err_t init_spi_slave_async() {
     spi_bus_config_t buscfg = {
@@ -328,6 +396,9 @@ extern "C" void app_main(void) {
      * running one rather than leave it pending. */
     esp_ota_mark_app_valid_cancel_rollback();
     ESP_LOGI(TAG, "WiFi disabled: frames over SPI, updates over the Pi's UART");
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+    xTaskCreate(uart_status_task, "uart_status", 3072, NULL, 3, NULL);
+#endif
 #endif
 
 #if CONFIG_LOG_COLORS
